@@ -5,6 +5,7 @@ import { db } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
 import { GoogleGenerativeAI } from "@google/generative-ai";
 import { GEMINI_MODEL } from "@/lib/gemini";
+import { getBalanceAdjustments } from "@/lib/balance";
 import aj from "@/lib/arcjet";
 import { request } from "@arcjet/next";
 
@@ -146,18 +147,26 @@ export async function updateTransaction(id, data) {
 
     if (!originalTransaction) throw new Error("Transaction not found");
 
-    // Calculate balance changes
-    const oldBalanceChange =
-      originalTransaction.type === "EXPENSE"
-        ? -originalTransaction.amount.toNumber()
-        : originalTransaction.amount.toNumber();
+    // The target account must belong to the same user
+    if (data.accountId !== originalTransaction.accountId) {
+      const targetAccount = await db.account.findUnique({
+        where: { id: data.accountId, userId: user.id },
+      });
+      if (!targetAccount) throw new Error("Account not found");
+    }
 
-    const newBalanceChange =
-      data.type === "EXPENSE" ? -data.amount : data.amount;
+    // Reverse the old amount on the old account and apply the new amount on
+    // the new account (the same account when it did not change)
+    const balanceAdjustments = getBalanceAdjustments(
+      {
+        accountId: originalTransaction.accountId,
+        type: originalTransaction.type,
+        amount: originalTransaction.amount.toNumber(),
+      },
+      { accountId: data.accountId, type: data.type, amount: data.amount }
+    );
 
-    const netBalanceChange = newBalanceChange - oldBalanceChange;
-
-    // Update transaction and account balance in a transaction
+    // Update the transaction and every affected account balance atomically
     const transaction = await db.$transaction(async (tx) => {
       const updated = await tx.transaction.update({
         where: {
@@ -173,20 +182,18 @@ export async function updateTransaction(id, data) {
         },
       });
 
-      // Update account balance
-      await tx.account.update({
-        where: { id: data.accountId },
-        data: {
-          balance: {
-            increment: netBalanceChange,
-          },
-        },
-      });
+      for (const [accountId, change] of Object.entries(balanceAdjustments)) {
+        await tx.account.update({
+          where: { id: accountId, userId: user.id },
+          data: { balance: { increment: change } },
+        });
+      }
 
       return updated;
     });
 
     revalidatePath("/dashboard");
+    revalidatePath(`/account/${originalTransaction.accountId}`);
     revalidatePath(`/account/${data.accountId}`);
 
     return { success: true, data: serializeAmount(transaction) };
