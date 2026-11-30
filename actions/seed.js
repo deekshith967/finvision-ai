@@ -42,6 +42,10 @@ function getRandomCategory(type) {
 }
 
 export async function seedTransactions() {
+  if (process.env.NODE_ENV !== "development") {
+    return { success: false, error: "Seeding is only available in development" };
+  }
+
   try {
     // Generate 90 days of transactions
     const transactions = [];

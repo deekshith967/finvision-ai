@@ -29,10 +29,10 @@ const Header = async () => {
               Features
             </a>
             <a
-              href="#testimonials"
+              href="#how-it-works"
               className="text-gray-600 hover:text-blue-600"
             >
-              Testimonials
+              How It Works
             </a>
           </SignedOut>
         </div>

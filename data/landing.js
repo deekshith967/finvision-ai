@@ -1,111 +1,112 @@
 import {
   BarChart3,
-  Receipt,
+  BellRing,
+  CalendarClock,
+  Mail,
+  PenLine,
   PieChart,
-  CreditCard,
-  Globe,
-  Zap,
+  Receipt,
+  Repeat,
+  Sparkles,
+  UserPlus,
+  Wallet,
 } from "lucide-react";
 
-// Stats Data
-export const statsData = [
-  {
-    value: "50K+",
-    label: "Active Users",
-  },
-  {
-    value: "$2B+",
-    label: "Transactions Tracked",
-  },
-  {
-    value: "99.9%",
-    label: "Uptime",
-  },
-  {
-    value: "4.9/5",
-    label: "User Rating",
-  },
+// Everything on the landing page describes features that exist in the code.
+// Do not add usage numbers, ratings or testimonials unless they are real.
+
+// Technologies the app is built with
+export const techStackData = [
+  "Next.js",
+  "React",
+  "PostgreSQL",
+  "Prisma",
+  "Google Gemini",
+  "Clerk",
+  "Inngest",
+  "Resend",
 ];
 
 // Features Data
 export const featuresData = [
   {
-    icon: <BarChart3 className="h-8 w-8 text-blue-600" />,
-    title: "Advanced Analytics",
+    icon: <Receipt className="h-8 w-8 text-blue-600" />,
+    title: "AI Receipt Scanner",
     description:
-      "Get detailed insights into your spending patterns with AI-powered analytics",
+      "Upload or photograph a receipt and Google Gemini fills in the amount, date, description and category for you to review.",
   },
   {
-    icon: <Receipt className="h-8 w-8 text-blue-600" />,
-    title: "Smart Receipt Scanner",
+    icon: <Wallet className="h-8 w-8 text-blue-600" />,
+    title: "Multiple Accounts",
     description:
-      "Extract data automatically from receipts using advanced AI technology",
+      "Keep current and savings accounts side by side, each with its own balance, and choose a default account.",
+  },
+  {
+    icon: <BarChart3 className="h-8 w-8 text-blue-600" />,
+    title: "Account Analytics",
+    description:
+      "Compare income and expenses per account over the last 7 days, 1, 3 or 6 months, or all time.",
   },
   {
     icon: <PieChart className="h-8 w-8 text-blue-600" />,
-    title: "Budget Planning",
-    description: "Create and manage budgets with intelligent recommendations",
+    title: "Monthly Budget",
+    description:
+      "Set a monthly budget and see how much of it you have spent, with a breakdown of expenses by category.",
   },
   {
-    icon: <CreditCard className="h-8 w-8 text-blue-600" />,
-    title: "Multi-Account Support",
-    description: "Manage multiple accounts and credit cards in one place",
+    icon: <Repeat className="h-8 w-8 text-blue-600" />,
+    title: "Recurring Transactions",
+    description:
+      "Mark rent, bills or salary as daily, weekly, monthly or yearly and they are added to your account automatically.",
   },
   {
-    icon: <Globe className="h-8 w-8 text-blue-600" />,
-    title: "Multi-Currency",
-    description: "Support for multiple currencies with real-time conversion",
-  },
-  {
-    icon: <Zap className="h-8 w-8 text-blue-600" />,
-    title: "Automated Insights",
-    description: "Get automated financial insights and recommendations",
+    icon: <Sparkles className="h-8 w-8 text-blue-600" />,
+    title: "Monthly AI Insights",
+    description:
+      "Get a monthly email with your income, spending by category and three AI-generated tips.",
   },
 ];
 
 // How It Works Data
 export const howItWorksData = [
   {
-    icon: <CreditCard className="h-8 w-8 text-blue-600" />,
-    title: "1. Create Your Account",
+    icon: <UserPlus className="h-8 w-8 text-blue-600" />,
+    title: "1. Set Up Your Accounts",
     description:
-      "Get started in minutes with our simple and secure sign-up process",
+      "Sign up securely, then add your current and savings accounts with their opening balances.",
   },
   {
-    icon: <BarChart3 className="h-8 w-8 text-blue-600" />,
-    title: "2. Track Your Spending",
+    icon: <PenLine className="h-8 w-8 text-blue-600" />,
+    title: "2. Record Transactions",
     description:
-      "Automatically categorize and track your transactions in real-time",
+      "Add income and expenses by hand, or scan a receipt and let AI fill in the details.",
   },
   {
     icon: <PieChart className="h-8 w-8 text-blue-600" />,
-    title: "3. Get Insights",
+    title: "3. Stay on Top of Spending",
     description:
-      "Receive AI-powered insights and recommendations to optimize your finances",
+      "Track your budget, review charts for each account, and filter or search your full history.",
   },
 ];
 
-// Testimonials Data
-export const testimonialsData = [
+// Automation Data: background jobs that run without user action
+export const automationData = [
   {
-    name: "Sarah Johnson",
-    role: "Small Business Owner",
-    image: "https://randomuser.me/api/portraits/women/75.jpg",
-    quote:
-      "Welth has transformed how I manage my business finances. The AI insights have helped me identify cost-saving opportunities I never knew existed.",
+    icon: <CalendarClock className="h-8 w-8 text-blue-600" />,
+    title: "Daily",
+    description:
+      "Recurring transactions that are due are created and account balances are updated.",
   },
   {
-    name: "Michael Chen",
-    role: "Freelancer",
-    image: "https://randomuser.me/api/portraits/men/75.jpg",
-    quote:
-      "The receipt scanning feature saves me hours each month. Now I can focus on my work instead of manual data entry and expense tracking.",
+    icon: <BellRing className="h-8 w-8 text-blue-600" />,
+    title: "Every 6 hours",
+    description:
+      "Your spending is checked against your budget, and you are emailed once you pass 80% of it.",
   },
   {
-    name: "Emily Rodriguez",
-    role: "Financial Advisor",
-    image: "https://randomuser.me/api/portraits/women/74.jpg",
-    quote:
-      "I recommend Welth to all my clients. The multi-currency support and detailed analytics make it perfect for international investors.",
+    icon: <Mail className="h-8 w-8 text-blue-600" />,
+    title: "Monthly",
+    description:
+      "A report of last month's income, expenses and AI-generated insights is sent to your inbox.",
   },
 ];

@@ -1,14 +1,29 @@
 {
-  "name": "finance-platform",
+  "name": "finvision-ai",
   "version": "0.1.0",
   "private": true,
+  "description": "AI-powered personal finance platform: accounts, transactions, budgets and Gemini receipt scanning, built with Next.js, Prisma and PostgreSQL.",
+  "license": "MIT",
+  "author": "Nagireddi Sai Deekshith Kumar",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/deekshith967/finvision-ai.git"
+  },
+  "engines": {
+    "node": ">=18.18.0"
+  },
   "scripts": {
     "dev": "next dev --turbopack",
     "build": "next build",
     "start": "next start",
     "lint": "next lint",
+    "test": "node --test tests/*.test.js",
     "email": "email dev",
-    "postinstall": "prisma generate"
+    "postinstall": "prisma generate",
+    "db:generate": "prisma generate",
+    "db:migrate": "prisma migrate dev",
+    "db:deploy": "prisma migrate deploy",
+    "db:studio": "prisma studio"
   },
   "dependencies": {
     "@arcjet/next": "^1.0.0-alpha.34",
