@@ -4,6 +4,7 @@ import { auth } from "@clerk/nextjs/server";
 import { db } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
 import { GoogleGenerativeAI } from "@google/generative-ai";
+import { GEMINI_MODEL } from "@/lib/gemini";
 import aj from "@/lib/arcjet";
 import { request } from "@arcjet/next";
 
@@ -235,7 +236,7 @@ export async function scanReceipt(file) {
   if (!userId) throw new Error("Unauthorized");
 
   try {
-    const model = genAI.getGenerativeModel({ model: "gemini-1.5-flash" });
+    const model = genAI.getGenerativeModel({ model: GEMINI_MODEL });
 
     // Convert File to ArrayBuffer
     const arrayBuffer = await file.arrayBuffer();
