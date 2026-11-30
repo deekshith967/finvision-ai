@@ -229,6 +229,11 @@ export async function getUserTransactions(query = {}) {
 
 // Scan Receipt
 export async function scanReceipt(file) {
+  // Server Actions are callable by anyone who knows their ID, so check the
+  // session here rather than relying on the page being protected.
+  const { userId } = await auth();
+  if (!userId) throw new Error("Unauthorized");
+
   try {
     const model = genAI.getGenerativeModel({ model: "gemini-1.5-flash" });
 
