@@ -47,7 +47,7 @@ Keeping track of money across several bank accounts usually means typing in ever
 |---|---|---|
 | **Authentication** | Sign-in / sign-up pages. `/dashboard`, `/account` and `/transaction` require a signed-in user. Each Clerk user is synced to a `User` row on first visit. | Clerk, Next.js middleware |
 | **Multiple accounts** | Create *Current* or *Savings* accounts with an opening balance. One account is marked as the default. | Server Actions, Prisma |
-| **Transactions** | Add and edit income/expense transactions with category, date, description and account. Account balances are updated in the same database transaction. | React Hook Form, Zod, Prisma `$transaction` |
+| **Transactions** | Add and edit income/expense transactions with category, date, description and account. Balances are updated in the same database transaction, including both accounts when an edit moves a transaction to another account. | React Hook Form, Zod, Prisma `$transaction` |
 | **Recurring transactions** | Mark a transaction as daily, weekly, monthly or yearly. A daily background job creates the next occurrence and updates the balance. | Inngest (cron + events) |
 | **AI receipt scanner** | Upload or photograph a receipt (≤ 5 MB). Gemini extracts amount, date, description, merchant and a suggested category, which pre-fill the form. | Google Gemini (`@google/generative-ai`) |
 | **Transaction table** | Search, filter by type or recurring status, sort by date/category/amount, paginate (10 per page) and bulk-delete. | React, shadcn/ui |
@@ -138,6 +138,7 @@ sequenceDiagram
     U->>F: Upload / photograph receipt
     F->>F: Reject files over 5 MB
     F->>SA: File
+    SA->>SA: Check Clerk session
     SA->>G: Base64 image + extraction prompt
     G-->>SA: JSON {amount, date, description, merchantName, category}
     SA->>SA: Strip code fences, JSON.parse
@@ -230,11 +231,11 @@ erDiagram
 | **Frontend** | Next.js 15 (App Router), React 19, Tailwind CSS 3, shadcn/ui (Radix UI), Recharts, React Hook Form, Zod, Sonner, Lucide icons |
 | **Backend** | Next.js Server Actions and Route Handlers, Inngest (background and scheduled jobs) |
 | **Database** | PostgreSQL (hosted on Supabase), Prisma ORM 6 with migrations |
-| **AI** | Google Gemini API via `@google/generative-ai` (receipt extraction, monthly insights) |
+| **AI** | Google Gemini API via `@google/generative-ai` (receipt extraction, monthly insights). Default model `gemini-3.5-flash-lite`, configurable with `GEMINI_MODEL` |
 | **Auth** | Clerk (`@clerk/nextjs`) |
 | **Email** | Resend, React Email |
 | **Security** | Arcjet (shield, bot detection, token-bucket rate limiting) |
-| **Tooling** | ESLint (`next/core-web-vitals`), GitHub Actions CI, npm |
+| **Tooling** | ESLint (`next/core-web-vitals`), Node.js built-in test runner (`node:test`), GitHub Actions CI, npm |
 
 ---
 
@@ -251,7 +252,7 @@ finvision-ai/
 │   │   └── transaction/  #   create / edit form + AI receipt scanner
 │   ├── api/
 │   │   ├── inngest/      # Inngest endpoint (background jobs)
-│   │   └── seed/         # Development data seeder
+│   │   └── seed/         # Sample-data seeder (development only)
 │   ├── lib/schema.js     # Zod schemas for forms
 │   └── page.js           # Landing page
 ├── components/           # Header, hero, create-account drawer
@@ -262,9 +263,12 @@ finvision-ai/
 ├── lib/
 │   ├── inngest/          # Inngest client + functions (recurring, alerts, reports)
 │   ├── arcjet.js         # Rate-limit rules
+│   ├── balance.js        # Pure balance-adjustment helpers (unit-tested)
 │   ├── checkUser.js      # Syncs the Clerk user to the database
+│   ├── gemini.js         # Gemini model selection
 │   └── prisma.js         # Prisma client singleton
 ├── prisma/               # schema.prisma + migrations
+├── tests/                # Unit tests (node:test)
 ├── docs/                 # Screenshots and extra documentation
 ├── middleware.js         # Arcjet + Clerk middleware
 └── .github/workflows/    # CI pipeline
@@ -276,7 +280,7 @@ finvision-ai/
 
 ### Prerequisites
 
-- **Node.js 18.18+** (CI uses Node 20) and npm
+- **Node.js 18.18+** to run the app; **Node.js 22+** to run the unit tests (CI uses Node 22)
 - A **PostgreSQL** database, e.g. a free [Supabase](https://supabase.com) project
 - Free accounts for [Clerk](https://clerk.com), [Google AI Studio](https://aistudio.google.com/app/apikey) (Gemini key), [Resend](https://resend.com) and [Arcjet](https://arcjet.com)
 
@@ -303,6 +307,7 @@ cp .env.example .env
 | `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` | ✅ | Clerk dashboard → API keys |
 | `CLERK_SECRET_KEY` | ✅ | Clerk dashboard → API keys |
 | `GEMINI_API_KEY` | ✅ | Google AI Studio |
+| `GEMINI_MODEL` | Optional | Override the Gemini model (default `gemini-3.5-flash-lite`) |
 | `ARCJET_KEY` | ✅ | Arcjet dashboard |
 | `RESEND_API_KEY` | For emails | Resend dashboard |
 | `INNGEST_EVENT_KEY`, `INNGEST_SIGNING_KEY` | Deployed background jobs only | Inngest Cloud dashboard. Not needed with the local Dev Server. |
@@ -341,6 +346,7 @@ It finds the app at `http://localhost:3000/api/inngest` and lets you trigger the
 | `npm run build` | Production build |
 | `npm start` | Serve the production build |
 | `npm run lint` | Run ESLint |
+| `npm test` | Run the unit tests |
 | `npm run email` | Preview email templates with React Email |
 | `npm run db:generate` | Regenerate the Prisma client |
 | `npm run db:migrate` | Create and apply a migration (development) |
@@ -358,7 +364,7 @@ Most server logic runs as **Server Actions**, which Next.js calls through its ow
 | Method | Path | Purpose | Auth |
 |---|---|---|---|
 | `GET` `POST` `PUT` | `/api/inngest` | Inngest endpoint: registers and runs the background functions | Inngest request signing (in production) |
-| `GET` | `/api/seed` | Development helper: inserts 90 days of sample transactions into a hard-coded account ID | ⚠️ None. Intended for local development only. |
+| `GET` | `/api/seed` | Development helper: inserts 90 days of sample transactions into a hard-coded account ID (edit `ACCOUNT_ID`/`USER_ID` in `actions/seed.js` first) | Development only. Returns `404` unless `NODE_ENV=development` |
 
 ### Server Actions
 
@@ -367,7 +373,7 @@ Most server logic runs as **Server Actions**, which Next.js calls through its ow
 | `getUserAccounts`, `createAccount`, `getDashboardData` | `actions/dashboard.js` | List / create accounts (rate-limited), fetch dashboard transactions | Clerk session |
 | `getAccountWithTransactions`, `updateDefaultAccount`, `bulkDeleteTransactions` | `actions/account.js` | Account details, change the default account, bulk delete with balance correction | Clerk session |
 | `createTransaction`, `updateTransaction`, `getTransaction`, `getUserTransactions` | `actions/transaction.js` | Transaction CRUD (create is rate-limited) | Clerk session |
-| `scanReceipt` | `actions/transaction.js` | Send a receipt image to Gemini and return the parsed fields | Signed-in UI only (the action does not check the session itself) |
+| `scanReceipt` | `actions/transaction.js` | Send a receipt image to Gemini and return the parsed fields | Clerk session |
 | `getCurrentBudget`, `updateBudget` | `actions/budget.js` | Read / upsert the monthly budget | Clerk session |
 
 ### Background functions (Inngest)
@@ -387,9 +393,10 @@ Most server logic runs as **Server Actions**, which Next.js calls through its ow
 |---|---|
 | ESLint (`npm run lint`) | ✅ Passes with no errors (2 `react-hooks/exhaustive-deps` warnings remain) |
 | Production build (`npm run build`) | ✅ Passes |
-| Continuous integration | ✅ GitHub Actions runs install, lint and build on every push and pull request (`.github/workflows/ci.yml`) |
+| Continuous integration | ✅ GitHub Actions runs install, lint, unit tests and build on every push and pull request (`.github/workflows/ci.yml`) |
 | Database migrations | ✅ Apply cleanly to an empty PostgreSQL database and match `schema.prisma` |
-| Automated tests | ❌ **None yet.** There are no unit, integration or end-to-end tests. |
+| Unit tests (`npm test`) | ✅ 8 tests for the balance math used when transactions are edited or moved between accounts (`tests/balance.test.js`) |
+| Integration / end-to-end tests | ❌ **None yet.** Server Actions, the database layer and the UI are not covered by automated tests. |
 
 CI builds with placeholder environment values only. No real secrets are stored in the repository or the workflow.
 
@@ -399,9 +406,9 @@ CI builds with placeholder environment values only. No real secrets are stored i
 
 These are **planned** improvements, not features that exist today.
 
-- [ ] Add unit tests for Server Actions (balance calculations, recurring dates) and Playwright end-to-end tests
-- [ ] Restrict `/api/seed` to development, or remove it
-- [ ] Upgrade the Gemini model and validate AI output with a Zod schema
+- [ ] Add integration tests for Server Actions against a test database, and Playwright end-to-end tests
+- [ ] Validate Gemini responses with a Zod schema before they reach the form
+- [ ] Make the seed helper create its own demo user and account instead of using hard-coded IDs
 - [ ] Store receipt images (the `receiptUrl` column exists but is not used yet)
 - [ ] Support multiple budgets (per account or per category)
 - [ ] CSV export of transactions
@@ -425,4 +432,4 @@ Released under the [MIT License](LICENSE).
 **Nagireddi Sai Deekshith Kumar**
 
 - GitHub: [@deekshith967](https://github.com/deekshith967)
-<!-- - LinkedIn: add your profile URL here -->
+- LinkedIn: [Sai Deekshith Kumar Nagireddi](https://www.linkedin.com/in/sai-deekshith-kumar-nagireddi-bbab932b1)
